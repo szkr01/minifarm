@@ -1,0 +1,25 @@
+{
+  "name": "minifarm",
+  "version": "1.0.0",
+  "description": "Embeddable Minecraft-inspired 3D miniature farm web toy (<mini-farm> Web Component)",
+  "private": true,
+  "type": "module",
+  "homepage": "https://szkr01.github.io/minifarm/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/szkr01/minifarm.git"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build && vite build --config vite.lib.config.ts",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "three": "^0.174.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.174.0",
+    "typescript": "^5.8.2",
+    "vite": "^6.2.2"
+  }
+}
