@@ -25,7 +25,6 @@ export interface LightingPalette {
   lanternBoost: number;
   exposure: number;
   bloomStrength: number;
-  backdropHex: string;
 }
 
 interface Keyframe {
@@ -316,7 +315,6 @@ export class TimeOfDayController {
       lanternBoost: 0.5,
       exposure: 1.0,
       bloomStrength: 0.34,
-      backdropHex: '#151820',
     };
     this.evaluate(this.time);
   }
@@ -416,8 +414,5 @@ export class TimeOfDayController {
       p.lightDir.set(p.moonDir.x, Math.max(p.moonDir.y, 0.42), p.moonDir.z).normalize();
       p.dirIntensity = baseDirIntensity * moonShadowWeight;
     }
-
-    _cA.copy(p.skyVoid).multiplyScalar(0.32);
-    p.backdropHex = '#' + _cA.getHexString();
   }
 }

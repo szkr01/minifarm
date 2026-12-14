@@ -775,11 +775,6 @@ export async function createMiniFarm(
     compositeMat.uniforms.uDayFactor.value = pal.dayFactor;
     compositeMat.uniforms.uSunsetFactor.value = pal.sunsetFactor;
     compositeMat.uniforms.uNightFactor.value = pal.nightFactor;
-
-    // Subtle matched outer backdrop when displayed inside a non-square standalone browser tab
-    if (document.body && container.id === 'minifarm-root') {
-      document.body.style.backgroundColor = pal.backdropHex;
-    }
   };
 
   const renderFrame = (dt: number) => {
