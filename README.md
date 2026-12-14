@@ -1,6 +1,6 @@
 # minifarm
 
-Web ページに埋め込める、Minecraft 風の小さな農園トイ（UI なし・正方形）。
+Web ページに埋め込める、Minecraft 風の小さな農園トイ
 
 **Demo:** https://szkr01.github.io/minifarm/
 
