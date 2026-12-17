@@ -119,4 +119,8 @@ export interface MiniFarmOptions {
   sound?: boolean;
   /** Optional custom base URL for `textures/` and `sounds/` (auto-detected by default) */
   assetBase?: string;
+  /** Viewport sizing mode: `'square'` (default) or `'fill'` to match container aspect ratio */
+  aspectMode?: 'square' | 'fill';
+  /** Disable internal requestAnimationFrame loop so host can drive frames via `step(nowMs)` */
+  externalLoop?: boolean;
 }

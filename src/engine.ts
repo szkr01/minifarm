@@ -26,6 +26,9 @@ import { FarmAudio, type FarmAudioStatus } from './audio';
 import { parseTimeInput, type InteractiveHit, type MiniFarmOptions, type TimeInput } from './types';
 
 export interface MiniFarmInstance {
+  canvas: HTMLCanvasElement;
+  step: (nowMs?: number) => void;
+  resize: (pixelWidth?: number, pixelHeight?: number) => void;
   destroy: () => void;
   setTime: (t: TimeInput) => void;
   setSound: (enabled: boolean) => void;
@@ -271,16 +274,68 @@ export async function createMiniFarm(
   let bloomUp1 = makeRT(128, 128, false);
   let bloomUp0 = makeRT(256, 256, false);
 
-  const resize = () => {
-    const rect = container.getBoundingClientRect();
-    const cssSize = Math.max(128, Math.floor(Math.min(rect.width, rect.height) || 512));
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    renderer.setPixelRatio(dpr);
-    renderer.setSize(cssSize, cssSize, false);
-    const pw = Math.floor(cssSize * dpr);
-    const ph = pw;
+  const aspectMode = options.aspectMode ?? 'square';
+  const externalLoop = options.externalLoop ?? false;
+  const BASE_FOV = 90.2;
 
-    camera.aspect = 1;
+  if (aspectMode === 'fill') {
+    renderer.domElement.style.display = 'block';
+    renderer.domElement.style.width = '100%';
+    renderer.domElement.style.height = '100%';
+    renderer.domElement.style.touchAction = 'none';
+  }
+
+  let lastPw = 0;
+  let lastPh = 0;
+
+  const resize = (explicitPixelWidth?: number, explicitPixelHeight?: number) => {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    let pw: number;
+    let ph: number;
+
+    if (
+      explicitPixelWidth !== undefined &&
+      explicitPixelHeight !== undefined &&
+      explicitPixelWidth > 0 &&
+      explicitPixelHeight > 0
+    ) {
+      pw = Math.max(2, Math.round(explicitPixelWidth));
+      ph = Math.max(2, Math.round(explicitPixelHeight));
+      renderer.setPixelRatio(1);
+      renderer.setSize(pw, ph, false);
+    } else if (aspectMode === 'fill') {
+      const rect = container.getBoundingClientRect();
+      const cssW = Math.max(2, Math.floor(rect.width || 512));
+      const cssH = Math.max(2, Math.floor(rect.height || 512));
+      renderer.setPixelRatio(dpr);
+      renderer.setSize(cssW, cssH, false);
+      pw = Math.max(2, Math.floor(cssW * dpr));
+      ph = Math.max(2, Math.floor(cssH * dpr));
+    } else {
+      const rect = container.getBoundingClientRect();
+      const cssSize = Math.max(128, Math.floor(Math.min(rect.width, rect.height) || 512));
+      renderer.setPixelRatio(dpr);
+      renderer.setSize(cssSize, cssSize, false);
+      pw = Math.max(2, Math.floor(cssSize * dpr));
+      ph = pw;
+    }
+
+    if (pw === lastPw && ph === lastPh) {
+      return;
+    }
+    lastPw = pw;
+    lastPh = ph;
+
+    const aspect = pw / ph;
+    camera.aspect = aspect;
+    camera.fov =
+      aspectMode === 'fill' && aspect < 1
+        ? Math.min(
+            108,
+            (2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(BASE_FOV * 0.5)) / Math.max(0.68, aspect)) * 180) /
+              Math.PI
+          )
+        : BASE_FOV;
     camera.updateProjectionMatrix();
 
     const disposeAll = [
@@ -299,26 +354,30 @@ export async function createMiniFarm(
 
     hdrRT = makeRT(pw, ph, true);
     const w2 = Math.max(2, pw >> 1);
+    const h2 = Math.max(2, ph >> 1);
     const w4 = Math.max(2, pw >> 2);
+    const h4 = Math.max(2, ph >> 2);
     const w8 = Math.max(2, pw >> 3);
+    const h8 = Math.max(2, ph >> 3);
     const w16 = Math.max(2, pw >> 4);
+    const h16 = Math.max(2, ph >> 4);
 
-    godRayOccRT = makeRT(w2, w2, true);
-    godRayBlurRT = makeRT(w2, w2, false);
-    bloom0 = makeRT(w2, w2, false);
-    bloom1 = makeRT(w4, w4, false);
-    bloom2 = makeRT(w8, w8, false);
-    bloom3 = makeRT(w16, w16, false);
-    bloomUp2 = makeRT(w8, w8, false);
-    bloomUp1 = makeRT(w4, w4, false);
-    bloomUp0 = makeRT(w2, w2, false);
+    godRayOccRT = makeRT(w2, h2, true);
+    godRayBlurRT = makeRT(w2, h2, false);
+    bloom0 = makeRT(w2, h2, false);
+    bloom1 = makeRT(w4, h4, false);
+    bloom2 = makeRT(w8, h8, false);
+    bloom3 = makeRT(w16, h16, false);
+    bloomUp2 = makeRT(w8, h8, false);
+    bloomUp1 = makeRT(w4, h4, false);
+    bloomUp0 = makeRT(w2, h2, false);
 
     (dustMotes.material as THREE.ShaderMaterial).uniforms.uPixelRatio.value = dpr;
   };
 
   resize();
-  const resizeObserver = new ResizeObserver(resize);
-  resizeObserver.observe(container);
+  const resizeObserver = externalLoop ? null : new ResizeObserver(() => resize());
+  resizeObserver?.observe(container);
 
   // --- Pointer Raycasting, Tactile Click & Smooth Bounded Camera Drag/Zoom ---
   const raycaster = new THREE.Raycaster();
@@ -820,23 +879,35 @@ export async function createMiniFarm(
     renderer.render(compositeScene, orthoCam);
   };
 
-  const loop = (now: number) => {
+  const step = (now = performance.now()) => {
     if (destroyed) return;
     const dt = Math.min(0.05, Math.max(0.001, (now - lastNow) / 1000));
     lastNow = now;
     renderFrame(dt);
+  };
+
+  const loop = (now: number) => {
+    if (destroyed) return;
+    step(now);
     rafId = requestAnimationFrame(loop);
   };
 
   // Render first frame immediately so there is zero blank flash
   renderFrame(0.016);
-  rafId = requestAnimationFrame(loop);
+  if (!externalLoop) {
+    rafId = requestAnimationFrame(loop);
+  }
 
   return {
+    canvas: renderer.domElement,
+    step,
+    resize,
     destroy: () => {
       destroyed = true;
-      cancelAnimationFrame(rafId);
-      resizeObserver.disconnect();
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+      }
+      resizeObserver?.disconnect();
       renderer.domElement.removeEventListener('pointermove', onPointerMove);
       renderer.domElement.removeEventListener('pointerleave', onPointerLeave);
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
